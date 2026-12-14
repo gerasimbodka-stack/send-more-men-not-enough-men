@@ -6,6 +6,7 @@
 
 ## Features
 * **No 1,000-Man Limit:** Lifts the army size cap from `1,000` to **`10,000` men per side** across Custom Battles, sliders, and the Army Editor.
+* **Map cleanup:** opens next to the Spawn Menu. Bodies, wrecks and dropped gear are removed automatically (each delay can be changed or turned off). Also fixes invisible soldiers in huge battles. Atlas fix and cleanup logic by [dr-meynard](https://github.com/dr-meynard).
 * **In-Battle Spawn Menu (`F10` / `Alt+S`):** Native *SEND MORE MEN* UI style (`Silkscreen`, sharp brass-olive panels), completely hidden when closed.
 * **Spawn Directly Under Cursor:** Enable `PLACE: ON` (default) and left-click anywhere on the battlefield to spawn squads right where you point.
 * **All Armies & Units:** Pick any side (auto-switches to that side's army first), filter any unit in the game, choose count (`1 / 5 / 10 / 25 / 50 / 100`), formation (`LINE / COL / SQ / SCT`), or hit `RALLY & HEAL SIDE`.
