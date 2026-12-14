@@ -18,7 +18,7 @@
 > **Important:** Close **SEND MORE MEN** before installing or uninstalling.
 
 ### Option 1 — Easiest (1-Click Auto-Installer)
-1. Download **`SMM-NotEnoughMen-AutoInstall.bat`** from the [GitHub](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest/download/SMM-NotEnoughMen-AutoInstall.bat).
+1. Download **`SMM-NotEnoughMen-AutoInstall.bat`** from the [GitHub](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest/download/SMM-NotEnoughMen-AutoInstall.bat). · [**Uninstall**](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest/download/SMM-Uninstall.bat)
 2. Save it anywhere (for example, your **Desktop** or **Downloads** folder) and **double-click it**.
 3. It automatically downloads the latest release, finds your Steam `SEND MORE MEN` folder, backs up `app.asar.bak`, and installs the mod.
 4. Launch **SEND MORE MEN** from Steam!
