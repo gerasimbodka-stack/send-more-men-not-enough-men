@@ -188,10 +188,23 @@ function Patch-IndexHtml {
   $sEd  = $mEd.Groups[1].Value
   $sCd  = $mEd.Groups[2].Value
 
+  # auto-detect the game's i18n translate function (it calls T.miss.add(e))
+  $sTr = 'I'
+  $trPos = $Text.IndexOf('.miss.add(e)')
+  if ($trPos -gt 0) {
+    $trFnPos = $Text.LastIndexOf('function ', $trPos)
+    if ($trFnPos -ge 0) {
+      $trFnSlice = $Text.Substring($trFnPos, [Math]::Min(64, $Text.Length - $trFnPos))
+      $mTr = [regex]::Match($trFnSlice, '^function ([A-Za-z0-9_$]+)\(')
+      if ($mTr.Success) { $sTr = $mTr.Groups[1].Value }
+    }
+  }
+
   $bridge = $endTarget +
     "window.__smmMod={" +
     "get Bb(){return $sBb},get wt(){return $sWt},get ub(){return $sUb},get Sb(){return $sSb}," +
-    "get bX(){return $sBx},get She(){return $sShe},get md(){return $sMd},get Ed(){return $sEd},get cd(){return $sCd}" +
+    "get bX(){return $sBx},get She(){return $sShe},get md(){return $sMd},get Ed(){return $sEd},get cd(){return $sCd}," +
+    "tr:(e,t)=>$sTr(e,t)" +
     "};" +
     "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
   $Text = $Text.Replace($endTarget, $bridge)
@@ -213,6 +226,41 @@ function Patch-IndexHtml {
     }
     $capPos = $Text.IndexOf('new URLSearchParams(', $capPos + 20)
   }
+
+  # 5. Default language: Chinese (the game ships its own official zh-CN; can still be changed in Settings)
+  if ($Text.Contains('pick:"auto"')) {
+    $Text = $Text.Replace('pick:"auto"', 'pick:"zh-CN"')
+  }
+
+  # 6. Unit sprite atlas: only hold cells for on-screen units and recycle off-screen ones.
+  #    Vanilla allocates one atlas cell per unit forever (dead bodies keep theirs until despawn),
+  #    and the atlas is capped by maxTextureSize (21 cols x 170 rows = 3570 cells on 16K GPUs).
+  #    With the raised 10,000/side cap, units past ~3570 never get a cell and are simply skipped
+  #    by the renderer (they still fight, but their sprites disappear). Moving allocation after the
+  #    frustum test and freeing cells when off-screen keeps the atlas bounded by visible units.
+  $mStack = [regex]::Match($Text, 'e\.gone\)\{e\.cell>=0&&\(([A-Za-z0-9_$]+)\.push\(e\.cell\),e\.cell=-1\)')
+  $mAtlas = [regex]::Match($Text, 'if\(e\.cell<0\)\{if\(!([A-Za-z0-9_$]+)\(e\)\)\{\(e\.v3\|\|e\.fly\)&&([A-Za-z0-9_$]+)\(e,A\);continue\}e\.dirty=!0\}if\(([A-Za-z0-9_$]+)\.center\.set\(e\.x,e\.y\+1,e\.z\),\3\.radius=2\.6\*e\.sc,!([A-Za-z0-9_$]+)\.intersectsSphere\(\3\)\)\{e\.vis=!1,\(e\.v3\|\|e\.fly\)&&\2\(e,A\);continue\}')
+  if (-not $mStack.Success -or -not $mAtlas.Success) {
+    throw "Could not locate unit atlas allocation loop in app/index.html"
+  }
+  $sStack = $mStack.Groups[1].Value
+  $sQh = $mAtlas.Groups[1].Value
+  $sDke = $mAtlas.Groups[2].Value
+  $sYl = $mAtlas.Groups[3].Value
+  $sFr = $mAtlas.Groups[4].Value
+  $atlasOld = $mAtlas.Value
+  $atlasNew = "if(" + $sYl + ".center.set(e.x,e.y+1,e.z)," + $sYl + ".radius=2.6*e.sc,!" + $sFr + ".intersectsSphere(" + $sYl + ")){e.vis=!1,e.cell>=0&&(" + $sStack + ".push(e.cell),e.cell=-1),(e.v3||e.fly)&&" + $sDke + "(e,A);continue}if(e.cell<0){if(!" + $sQh + "(e)){(e.v3||e.fly)&&" + $sDke + "(e,A);continue}e.dirty=!0}"
+  $Text = $Text.Replace($atlasOld, $atlasNew)
+
+  # Double atlas width (2048 -> 4096, 21 -> 42 cells per row) so the cell cap rises
+  # from 3570 to 7140 on 16K-texture GPUs (and 1785 -> 3570 on 8K GPUs).
+  $mAtlasConst = [regex]::Match($Text, 'const ([A-Za-z0-9_$]+)=2048,([A-Za-z0-9_$]+)=21,([A-Za-z0-9_$]+)=96;')
+  if (-not $mAtlasConst.Success) {
+    throw "Could not locate unit atlas constants in app/index.html"
+  }
+  $atlasConstOld = $mAtlasConst.Value
+  $atlasConstNew = "const " + $mAtlasConst.Groups[1].Value + "=4096," + $mAtlasConst.Groups[2].Value + "=42," + $mAtlasConst.Groups[3].Value + "=96;"
+  $Text = $Text.Replace($atlasConstOld, $atlasConstNew)
   return $Text
 }
 

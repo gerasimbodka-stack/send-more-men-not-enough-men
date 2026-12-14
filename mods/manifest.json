@@ -1,10 +1,10 @@
 {
-  "name": "NOT ENOUGH MEN! Mod Loader",
+  "name": "NOT ENOUGH MEN! 模组加载器",
   "version": "1.0.0",
   "mods": [
     {
       "id": "spawn-menu",
-      "name": "NOT ENOUGH MEN! (Spawn Menu + No Limit)",
+      "name": "NOT ENOUGH MEN!（刷兵菜单 + 解除兵力上限）",
       "entry": "./spawn-menu/index.js",
       "enabled": true
     }
