@@ -139,6 +139,7 @@ function Patch-MainJs {
   $replProto = "  protocol.handle('app', req => {`n    const u = new URL(req.url);`n    if (u.host === 'game' && u.pathname.startsWith('/mods/')) {`n      const rel = decodeURIComponent(u.pathname.slice('/mods/'.length));`n      const mf = path.normalize(path.join(MODS_DIR, rel));`n      if (!mf.startsWith(MODS_DIR + path.sep) || !fs.existsSync(mf) || !fs.statSync(mf).isFile())`n        return new Response('mod file not found', { status: 404 });`n      const body = fs.readFileSync(mf);`n      return new Response(body, { headers: { 'content-type': MIME[path.extname(mf).toLowerCase()] || 'application/octet-stream', 'content-length': String(body.length) } });`n    }`n    const"
   if (-not $Text.Contains($targetProto)) { throw "Could not locate protocol.handle('app') in main.js" }
   $Text = $Text.Replace($targetProto, $replProto)
+
   return $Text
 }
 
@@ -213,6 +214,83 @@ function Patch-IndexHtml {
     }
     $capPos = $Text.IndexOf('new URLSearchParams(', $capPos + 20)
   }
+  # 6. Unit sprite atlas: only hold cells for on-screen units and recycle off-screen ones.
+  #    Vanilla allocates one atlas cell per unit forever (dead bodies keep theirs until despawn),
+  #    and the atlas is capped by maxTextureSize (21 cols x 170 rows = 3570 cells on 16K GPUs).
+  #    With the raised 10,000/side cap, units past ~3570 never get a cell and are simply skipped
+  #    by the renderer (they still fight, but their sprites disappear). Moving allocation after the
+  #    frustum test and freeing cells when off-screen keeps the atlas bounded by visible units.
+  $mStack = [regex]::Match($Text, 'e\.gone\)\{e\.cell>=0&&\(([A-Za-z0-9_$]+)\.push\(e\.cell\),e\.cell=-1\)')
+  $mAtlas = [regex]::Match($Text, 'if\(e\.cell<0\)\{if\(!([A-Za-z0-9_$]+)\(e\)\)\{\(e\.v3\|\|e\.fly\)&&([A-Za-z0-9_$]+)\(e,A\);continue\}e\.dirty=!0\}if\(([A-Za-z0-9_$]+)\.center\.set\(e\.x,e\.y\+1,e\.z\),\3\.radius=2\.6\*e\.sc,!([A-Za-z0-9_$]+)\.intersectsSphere\(\3\)\)\{e\.vis=!1,\(e\.v3\|\|e\.fly\)&&\2\(e,A\);continue\}')
+  if (-not $mStack.Success -or -not $mAtlas.Success) {
+    throw "Could not locate unit atlas allocation loop in app/index.html"
+  }
+  $sStack = $mStack.Groups[1].Value
+  $sQh = $mAtlas.Groups[1].Value
+  $sDke = $mAtlas.Groups[2].Value
+  $sYl = $mAtlas.Groups[3].Value
+  $sFr = $mAtlas.Groups[4].Value
+  $atlasOld = $mAtlas.Value
+  $atlasNew = "if(" + $sYl + ".center.set(e.x,e.y+1,e.z)," + $sYl + ".radius=2.6*e.sc,!" + $sFr + ".intersectsSphere(" + $sYl + ")){e.vis=!1,e.cell>=0&&(" + $sStack + ".push(e.cell),e.cell=-1),(e.v3||e.fly)&&" + $sDke + "(e,A);continue}if(e.cell<0){if(!" + $sQh + "(e)){(e.v3||e.fly)&&" + $sDke + "(e,A);continue}e.dirty=!0}"
+  $Text = $Text.Replace($atlasOld, $atlasNew)
+
+  # Double atlas width (2048 -> 4096, 21 -> 42 cells per row) so the cell cap rises
+  # from 3570 to 7140 on 16K-texture GPUs (and 1785 -> 3570 on 8K GPUs).
+  $mAtlasConst = [regex]::Match($Text, 'const ([A-Za-z0-9_$]+)=2048,([A-Za-z0-9_$]+)=21,([A-Za-z0-9_$]+)=96;')
+  if (-not $mAtlasConst.Success) {
+    throw "Could not locate unit atlas constants in app/index.html"
+  }
+  $atlasConstOld = $mAtlasConst.Value
+  $atlasConstNew = "const " + $mAtlasConst.Groups[1].Value + "=4096," + $mAtlasConst.Groups[2].Value + "=42," + $mAtlasConst.Groups[3].Value + "=96;"
+  $Text = $Text.Replace($atlasConstOld, $atlasConstNew)
+
+  # Cleanup helpers for mods/cleanup: ground (blood) reset, obstacle removal,
+  #     dropped-part kill, plus a base-ground snapshot for single-buffer maps.
+  $mGround = [regex]::Match($Text, 'function ([A-Za-z0-9_$]+)\(\)\{cT\.length=0,([A-Za-z0-9_$]+)!==([A-Za-z0-9_$]+)&&\2\.set\(\3\),xd\.fill\(0\),Pd=0,([A-Za-z0-9_$]+)\.needsUpdate=!0\}')
+  if (-not $mGround.Success) { throw "Could not locate ground-reset function in app/index.html" }
+  $sQd = $mGround.Groups[1].Value
+  $sUd = $mGround.Groups[2].Value
+  $sBd = $mGround.Groups[3].Value
+  $sGt = $mGround.Groups[4].Value
+
+  $mDirty = [regex]::Match($Text, 'const yd=64;let ([A-Za-z0-9_$]+)=Cd/yd,([A-Za-z0-9_$]+)=new Uint8Array\(\1\*\1\),([A-Za-z0-9_$]+)=0;')
+  if (-not $mDirty.Success) { throw "Could not locate ground dirty-tile state in app/index.html" }
+  $sWd = $mDirty.Groups[1].Value
+  $sXd = $mDirty.Groups[2].Value
+  $sPd = $mDirty.Groups[3].Value
+
+  $mGs = [regex]::Match($Text, 'const ([A-Za-z0-9_$]+)=\{on:!1,ovA:1,CT:320,E:new Map')
+  if (-not $mGs.Success) { throw "Could not locate big-map ground overlay in app/index.html" }
+  $sGs = $mGs.Groups[1].Value
+
+  $mObst = [regex]::Match($Text, 'function ([A-Za-z0-9_$]+)\(e\)\{const t=([A-Za-z0-9_$]+)\.indexOf\(e\);t>=0&&\2\.splice\(t,1\);for\(const t of ([A-Za-z0-9_$]+)\)if\(t\)\{const A=t\.indexOf\(e\);A>=0&&t\.splice\(A,1\)\}')
+  if (-not $mObst.Success) { throw "Could not locate obstacle-removal function in app/index.html" }
+  $sXw = $mObst.Groups[1].Value
+
+  $mParts = [regex]::Match($Text, 'let ([A-Za-z0-9_$]+)=\[\];const ([A-Za-z0-9_$]+)=\[\];let ([A-Za-z0-9_$]+)=220,([A-Za-z0-9_$]+)=0;')
+  if (-not $mParts.Success) { throw "Could not locate dropped-part pool in app/index.html" }
+  $sHx = $mParts.Groups[1].Value
+  $sRx = $mParts.Groups[4].Value
+
+  $mMapBase = [regex]::Match($Text, 'yield\*zd\(\),([A-Za-z0-9_$]+)\.magFilter=e\.LinearFilter')
+  if (-not $mMapBase.Success) { throw "Could not locate map base generator call in app/index.html" }
+  $Text = $Text.Replace($mMapBase.Value, "yield*zd(),window.__smmCleanBase=(" + $sBd + "===" + $sUd + "?" + $sUd + ".slice():null)," + $mMapBase.Groups[1].Value + ".magFilter=e.LinearFilter")
+
+  $help = "window.__smmClean={" +
+    "resetGround(){try{" +
+      "if($sUd===$sBd){if(!window.__smmCleanBase)return !1;$sUd.set(window.__smmCleanBase);$sXd.fill(1);$sPd=$sWd*$sWd;$sGt.needsUpdate=!0;}" +
+      "else{$sQd();}" +
+      "if($sGs.on&&$sGs.E){for(const e of $sGs.E.values()){e.h=null;e.row=0;e.done=!1;e.ops.length=0;if(e.dirty){e.dirty.fill(1);e.dn=e.dirty.length;}}}" +
+      "return !0}catch(e){return !1}}," +
+    "removeObst(o){try{if(!o)return !1;$sXw(o);return !0}catch(e){return !1}}," +
+    "killPart(p){try{if(!p||p.dying)return !1;p.dying=!0;p.fade=0;$sRx--;return !0}catch(e){return !1}}," +
+    "get groundMode(){return($sGs.on?'big':(${sUd}===${sBd}?'one':'std'))}," +
+    "get parts(){return $sHx}" +
+    "};"
+  $loaderAnchor = "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
+  if (-not $Text.Contains($loaderAnchor)) { throw "Could not locate mod loader import anchor in app/index.html" }
+  $Text = $Text.Replace($loaderAnchor, $help + $loaderAnchor)
+
   return $Text
 }
 
@@ -316,4 +394,4 @@ Write-Host "[OK] Patched app.asar successfully!" -ForegroundColor Green
 if (Test-Path $modsDst) { Remove-Item $modsDst -Recurse -Force }
 Copy-Item $modsSrc $modsDst -Recurse -Force
 Write-Host "[OK] Installed mods/ to $modsDst" -ForegroundColor Green
-Write-Host "Done! Launch SEND MORE MEN from Steam. Press F10 or Alt+S in battle for the Spawn Menu." -ForegroundColor Cyan
+Write-Host "Done! Launch SEND MORE MEN from Steam. Press F10 or Alt+S in battle for the Spawn Menu and Cleanup." -ForegroundColor Cyan

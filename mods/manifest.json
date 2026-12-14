@@ -7,6 +7,12 @@
       "name": "NOT ENOUGH MEN! (Spawn Menu + No Limit)",
       "entry": "./spawn-menu/index.js",
       "enabled": true
+    },
+    {
+      "id": "cleanup",
+      "name": "Cleanup and battle HUD",
+      "entry": "./cleanup/index.js",
+      "enabled": true
     }
   ]
 }
