@@ -1,4 +1,5 @@
 // Modular Cheats, Time Control, God Powers & Battle HUD for SEND MORE MEN
+import { detectLang, t } from './i18n.js';
 
 const CFG_KEY = 'smm-cheats-cfg';
 
@@ -254,14 +255,15 @@ export function createCheatEngine(M, registry) {
         red++;
       }
     }
-    const tsLabel = cfg.timeScale === 0 ? 'PAUSE' : `${cfg.timeScale}x`;
+    const lang = (window.__smmLang) || detectLang();
+    const tsLabel = cfg.timeScale === 0 ? t(lang, 'hud_pause') : `${cfg.timeScale}x`;
     const fpsCol = fps < 25 ? '#e06050' : fps < 45 ? '#d8ba68' : '#8fb862';
     el.style.display = 'flex';
     el.innerHTML =
       `<span style="color:${fpsCol}">${fps} FPS</span>` +
-      `<span style="color:#7da0ee">BLUE: ${blue}</span>` +
-      `<span style="color:#e07864">RED: ${red}</span>` +
-      `<span style="color:#8f8d7a">DEAD: ${dead}</span>` +
+      `<span style="color:#7da0ee">${t(lang, 'hud_blue')}: ${blue}</span>` +
+      `<span style="color:#e07864">${t(lang, 'hud_red')}: ${red}</span>` +
+      `<span style="color:#8f8d7a">${t(lang, 'hud_dead')}: ${dead}</span>` +
       `<span style="color:#d8ba68">${tsLabel}</span>`;
   }
 

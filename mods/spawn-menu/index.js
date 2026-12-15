@@ -1,5 +1,6 @@
 // Standalone Battle Cheat & Spawn Menu for SEND MORE MEN (F10 / Alt+S)
 import { createCheatEngine } from './cheats.js';
+import { LANGS, detectLang, setLang, t } from './i18n.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -316,6 +317,7 @@ export function init(M, registry) {
   document.body.appendChild(panel);
 
   let open = false;
+  let lang = (window.__smmLang = detectLang());
   let tab = 'spawn'; // 'spawn' | 'cheats' | 'powers' | 'perf'
   let placeMode = true;
   let brushMode = false;
@@ -393,18 +395,18 @@ export function init(M, registry) {
 
   function spawnAtWorld(wx, wz) {
     if (!M.bX || (M.bX.phase !== 'fight' && M.bX.phase !== 'deploy')) {
-      setMsg('START A BATTLE FIRST');
+      setMsg(t(lang, 'msg_start_battle'));
       return;
     }
     const wt = M.wt || {};
     const army = wt[armyKey];
     const uDef = army && army.units && army.units.find(u => u && u.key === unitKey);
     if (!uDef) {
-      setMsg('SELECT A UNIT');
+      setMsg(t(lang, 'msg_select_unit'));
       return;
     }
     const n = spawnSquadAt(M, armyKey, uDef, teamIdx, wx, wz, count, form);
-    setMsg(n > 0 ? `SPAWNED ${n}x ${String(uDef.name || uDef.key).toUpperCase()}` : 'SPAWN FAILED');
+    setMsg(n > 0 ? `${t(lang, 'msg_spawned')} ${n}x ${String(uDef.name || uDef.key).toUpperCase()}` : t(lang, 'msg_spawn_fail'));
   }
 
   function spawnAtCamera() {
@@ -416,7 +418,7 @@ export function init(M, registry) {
 
   function rallySide() {
     const n = cheats.rallySide(teamIdx);
-    setMsg(`RALLIED ${n} MEN`);
+    setMsg(`${t(lang, 'msg_rallied')} ${n} ${t(lang, 'msg_men')}`);
   }
 
   // Click-to-spawn or God Power directly on the battlefield ground under cursor
@@ -431,7 +433,7 @@ export function init(M, registry) {
       e.stopPropagation();
       e.preventDefault();
       const n = cheats.applyPower(powerMode, hit.x, hit.z, powerRadius, teamIdx);
-      setMsg(`${powerMode.toUpperCase()}: ${n} AFFECTED`);
+      setMsg(`${t(lang, 'pwr_' + powerMode)}: ${n} ${t(lang, 'msg_affected')}`);
       return;
     }
 
@@ -489,10 +491,10 @@ export function init(M, registry) {
     if (!open) return;
 
     const tabsHtml = [
-      ['spawn', 'SPAWN'],
-      ['cheats', 'CHEATS'],
-      ['powers', 'POWERS'],
-      ['perf', 'PERF'],
+      ['spawn', t(lang, 'tab_spawn')],
+      ['cheats', t(lang, 'tab_cheats')],
+      ['powers', t(lang, 'tab_powers')],
+      ['perf', t(lang, 'tab_perf')],
     ]
       .map(([k, lbl]) => `<button class="sp-tab ${tab === k ? 'on' : ''}" data-tab="${k}">${lbl}</button>`)
       .join('');
@@ -512,10 +514,10 @@ export function init(M, registry) {
         .map(n => `<button class="sp-btn ${count === n ? 'on' : ''}" data-cnt="${n}">${n}</button>`)
         .join('');
       const formBtns = [
-        ['line', 'LINE'],
-        ['column', 'COL'],
-        ['square', 'SQ'],
-        ['scatter', 'SCT'],
+        ['line', t(lang, 'form_line')],
+        ['column', t(lang, 'form_col')],
+        ['square', t(lang, 'form_sq')],
+        ['scatter', t(lang, 'form_sct')],
       ]
         .map(([k, lbl]) => `<button class="sp-btn ${form === k ? 'on' : ''}" data-form="${k}">${lbl}</button>`)
         .join('');
@@ -536,32 +538,32 @@ export function init(M, registry) {
             </div>`,
             )
             .join('')
-        : `<div class="sp-it" style="justify-content:center;color:#787664;">NO UNITS</div>`;
+        : `<div class="sp-it" style="justify-content:center;color:#787664;">${t(lang, 'no_units')}</div>`;
 
       bodyHtml = `
-        <div class="sp-lbl">SIDE</div>
+        <div class="sp-lbl">${t(lang, 'side')}</div>
         <div class="sp-row">${sideBtns}</div>
-        <div class="sp-lbl">ARMY</div>
+        <div class="sp-lbl">${t(lang, 'army')}</div>
         <select class="sp-sel" id="sp-army">${armyOpts}</select>
-        <input class="sp-in" id="sp-q" type="text" placeholder="FILTER UNITS..." value="${search.replace(/"/g, '&quot;')}" />
+        <input class="sp-in" id="sp-q" type="text" placeholder="${t(lang, 'filter_ph')}" value="${search.replace(/"/g, '&quot;')}" />
         <div class="sp-list">${listHtml}</div>
-        <div class="sp-lbl">COUNT</div>
+        <div class="sp-lbl">${t(lang, 'count')}</div>
         <div class="sp-row">${countBtns}</div>
-        <div class="sp-lbl">FORMATION</div>
+        <div class="sp-lbl">${t(lang, 'formation')}</div>
         <div class="sp-row">${formBtns}</div>
         <div class="sp-div"></div>
         <div class="sp-row">
-          <button class="sp-btn ${placeMode ? 'place-on' : ''}" data-act="place">${placeMode ? 'PLACE: ON' : 'PLACE: OFF'}</button>
-          <button class="sp-btn ${brushMode ? 'on' : ''}" data-act="brush">${brushMode ? 'BRUSH: ON' : 'BRUSH: OFF'}</button>
-          <button class="sp-btn" data-act="cam">AT CAM [B]</button>
+          <button class="sp-btn ${placeMode ? 'place-on' : ''}" data-act="place">${t(lang, placeMode ? 'place_on' : 'place_off')}</button>
+          <button class="sp-btn ${brushMode ? 'on' : ''}" data-act="brush">${t(lang, brushMode ? 'brush_on' : 'brush_off')}</button>
+          <button class="sp-btn" data-act="cam">${t(lang, 'at_cam')}</button>
         </div>
-        <button class="sp-btn" data-act="rally">RALLY &amp; HEAL SIDE</button>
+        <button class="sp-btn" data-act="rally">${t(lang, 'rally_heal')}</button>
         <div class="sp-msg">${msg}</div>
-        <div class="sp-hint">LMB GROUND: SPAWN &nbsp;|&nbsp; F10: CLOSE</div>
+        <div class="sp-hint">${t(lang, 'hint_spawn')}</div>
       `;
     } else if (tab === 'cheats') {
       const tsBtns = [
-        [0, 'PAUSE'],
+        [0, t(lang, 'pause')],
         [0.25, '0.25x'],
         [0.5, '0.5x'],
         [1, '1x'],
@@ -572,46 +574,50 @@ export function init(M, registry) {
         .join('');
 
       const targetBtns = [
-        [0, 'BLUE'],
-        [1, 'RED'],
-        [-1, 'BOTH'],
+        [0, t(lang, 'blue')],
+        [1, t(lang, 'red')],
+        [-1, t(lang, 'both')],
       ]
         .map(([v, lbl]) => `<button class="sp-btn ${cheatSide === v ? 'on' : ''}" data-cside="${v}">${lbl}</button>`)
         .join('');
 
       const cheatRows = [
-        ['god', 'GOD MODE (INVULNERABLE)'],
-        ['ammo', 'INF AMMO / NO RELOAD'],
-        ['oneHit', 'ONE-HIT KILL'],
-        ['morale', 'UNBREAKABLE MORALE'],
+        ['god', t(lang, 'god_mode')],
+        ['ammo', t(lang, 'inf_ammo')],
+        ['oneHit', t(lang, 'one_hit')],
+        ['morale', t(lang, 'unbreakable')],
       ]
         .map(
           ([k, lbl]) =>
-            `<button class="sp-btn ${isCheatOn(k) ? 'place-on' : ''}" data-cheat="${k}">${lbl}: ${isCheatOn(k) ? 'ON' : 'OFF'}</button>`,
+            `<button class="sp-btn ${isCheatOn(k) ? 'place-on' : ''}" data-cheat="${k}">${lbl}: ${t(lang, isCheatOn(k) ? 'on' : 'off')}</button>`,
         )
         .join('');
 
       bodyHtml = `
-        <div class="sp-lbl">TIME SCALE [P = PAUSE]</div>
+        <div class="sp-lbl">${t(lang, 'time_scale')}</div>
         <div class="sp-row">${tsBtns}</div>
         <div class="sp-div"></div>
-        <div class="sp-lbl">TARGET SIDE</div>
+        <div class="sp-lbl">${t(lang, 'target_side')}</div>
         <div class="sp-row">${targetBtns}</div>
         ${cheatRows}
         <div class="sp-div"></div>
         <div class="sp-row">
-          <button class="sp-btn" data-act="c-rally">HEAL &amp; RALLY</button>
-          <button class="sp-btn danger" data-act="c-kill">KILL TARGET</button>
+          <button class="sp-btn" data-act="c-rally">${t(lang, 'heal_rally')}</button>
+          <button class="sp-btn danger" data-act="c-kill">${t(lang, 'kill_target')}</button>
         </div>
         <div class="sp-msg">${msg}</div>
-        <div class="sp-hint">CHEATS APPLY LIVE IN BATTLE</div>
+        <div class="sp-hint">${t(lang, 'hint_cheats')}</div>
       `;
     } else if (tab === 'powers') {
-      const pwrBtns = [
-        ['strike', 'ARTY STRIKE'],
-        ['heal', 'HEAL WAVE'],
-        ['convert', 'MIND CONTROL'],
-        ['erase', 'ERASE UNITS'],
+      const pwrRow1 = [
+        ['strike', t(lang, 'pwr_strike')],
+        ['heal', t(lang, 'pwr_heal')],
+      ]
+        .map(([k, lbl]) => `<button class="sp-btn ${powerMode === k ? 'on' : ''}" data-pwr="${k}">${lbl}</button>`)
+        .join('');
+      const pwrRow2 = [
+        ['convert', t(lang, 'pwr_convert')],
+        ['erase', t(lang, 'pwr_erase')],
       ]
         .map(([k, lbl]) => `<button class="sp-btn ${powerMode === k ? 'on' : ''}" data-pwr="${k}">${lbl}</button>`)
         .join('');
@@ -621,33 +627,44 @@ export function init(M, registry) {
         .join('');
 
       bodyHtml = `
-        <div class="sp-lbl">CURSOR POWER (LMB ON GROUND)</div>
-        <div class="sp-row">${pwrBtns.slice(0, pwrBtns.indexOf('</button>', pwrBtns.indexOf('heal')) + 9)}</div>
-        <div class="sp-row">${pwrBtns.slice(pwrBtns.indexOf('</button>', pwrBtns.indexOf('heal')) + 9)}</div>
-        <div class="sp-lbl">RADIUS</div>
+        <div class="sp-lbl">${t(lang, 'cursor_power')}</div>
+        <div class="sp-row">${pwrRow1}</div>
+        <div class="sp-row">${pwrRow2}</div>
+        <div class="sp-lbl">${t(lang, 'radius')}</div>
         <div class="sp-row">${radBtns}</div>
-        <div class="sp-lbl">CONVERT TARGET SIDE</div>
+        <div class="sp-lbl">${t(lang, 'convert_side')}</div>
         <div class="sp-row">${renderSideBtns(teamIdx)}</div>
         <div class="sp-div"></div>
         <div class="sp-msg">${msg}</div>
-        <div class="sp-hint">CLICK GROUND TO CAST ${powerMode.toUpperCase()} (${powerRadius}m)</div>
+        <div class="sp-hint">${t(lang, 'hint_powers')}: ${t(lang, 'pwr_' + powerMode)} (${powerRadius}m)</div>
       `;
     } else if (tab === 'perf') {
+      const langBtns = LANGS.map(
+        ([code, lbl]) => `<button class="sp-btn ${lang === code ? 'on' : ''}" data-lang="${code}">${lbl}</button>`,
+      ).join('');
+
       bodyHtml = `
-        <div class="sp-lbl">HUD &amp; PERFORMANCE</div>
-        <button class="sp-btn ${cheats.cfg.hud ? 'place-on' : ''}" data-act="toggle-hud">BATTLE HUD (FPS/COUNTS): ${cheats.cfg.hud ? 'ON' : 'OFF'}</button>
-        <button class="sp-btn ${cheats.cfg.fpsSaver ? 'place-on' : ''}" data-act="toggle-saver">AUTO FPS SAVER (&lt;26 FPS): ${cheats.cfg.fpsSaver ? 'ON' : 'OFF'}</button>
+        <div class="sp-lbl">${t(lang, 'language')}</div>
+        <div class="sp-row">${langBtns}</div>
         <div class="sp-div"></div>
-        <button class="sp-btn" data-ts="1">RESET TIME SCALE (1x)</button>
+        <div class="sp-lbl">${t(lang, 'hud_perf')}</div>
+        <button class="sp-btn ${cheats.cfg.hud ? 'place-on' : ''}" data-act="toggle-hud">${t(lang, 'battle_hud')}: ${t(lang, cheats.cfg.hud ? 'on' : 'off')}</button>
+        <button class="sp-btn ${cheats.cfg.fpsSaver ? 'place-on' : ''}" data-act="toggle-saver">${t(lang, 'fps_saver')}: ${t(lang, cheats.cfg.fpsSaver ? 'on' : 'off')}</button>
+        <div class="sp-div"></div>
+        <button class="sp-btn" data-ts="1">${t(lang, 'reset_time')}</button>
         <div class="sp-msg">${msg}</div>
-        <div class="sp-hint">MAP CLEANUP PANEL IS ON THE LEFT</div>
+        <div class="sp-hint">${t(lang, 'hint_perf')}</div>
       `;
     }
 
+    const curLangLbl = (LANGS.find(([c]) => c === lang) || LANGS[0])[1];
     panel.innerHTML = `
       <div class="sp-hd">
-        <span>NOT ENOUGH MEN+</span>
-        <button class="sp-btn close" data-act="close">X</button>
+        <span>${t(lang, 'title')}</span>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <button class="sp-btn" data-act="cycle-lang" style="flex:none;padding:2px 5px;font-size:8px;">${curLangLbl}</button>
+          <button class="sp-btn close" data-act="close">X</button>
+        </div>
       </div>
       <div class="sp-tabs">${tabsHtml}</div>
       <div class="sp-bd">${bodyHtml}</div>
@@ -655,6 +672,13 @@ export function init(M, registry) {
 
     panel.querySelector('[data-act="close"]').onclick = () => {
       open = false;
+      render();
+    };
+    panel.querySelector('[data-act="cycle-lang"]').onclick = () => {
+      const idx = LANGS.findIndex(([c]) => c === lang);
+      const next = LANGS[(idx + 1) % LANGS.length][0];
+      lang = setLang(next);
+      window.__smmLang = lang;
       render();
     };
     panel.querySelectorAll('[data-tab]').forEach(b => {
@@ -667,11 +691,11 @@ export function init(M, registry) {
     if (tab === 'spawn') {
       panel.querySelector('[data-act="place"]').onclick = () => {
         placeMode = !placeMode;
-        setMsg(placeMode ? 'CLICK GROUND TO SPAWN' : 'CURSOR PLACEMENT OFF');
+        setMsg(t(lang, placeMode ? 'msg_click_spawn' : 'msg_place_off'));
       };
       panel.querySelector('[data-act="brush"]').onclick = () => {
         brushMode = !brushMode;
-        setMsg(brushMode ? 'HOLD LMB & DRAG TO PAINT' : 'BRUSH OFF');
+        setMsg(t(lang, brushMode ? 'msg_brush_on' : 'msg_brush_off'));
       };
       panel.querySelector('[data-act="cam"]').onclick = () => spawnAtCamera();
       panel.querySelector('[data-act="rally"]').onclick = () => rallySide();
@@ -725,7 +749,7 @@ export function init(M, registry) {
         b.onclick = () => {
           const v = Number(b.dataset.ts);
           cheats.setTimeScale(v);
-          setMsg(v === 0 ? 'SIMULATION PAUSED' : `TIME: ${v}x`);
+          setMsg(v === 0 ? t(lang, 'msg_paused') : `${t(lang, 'msg_time')}: ${v}x`);
         };
       });
       panel.querySelectorAll('[data-cside]').forEach(b => {
@@ -742,11 +766,11 @@ export function init(M, registry) {
       });
       panel.querySelector('[data-act="c-rally"]').onclick = () => {
         const n = cheats.rallySide(cheatSide);
-        setMsg(`RALLIED ${n} MEN`);
+        setMsg(`${t(lang, 'msg_rallied')} ${n} ${t(lang, 'msg_men')}`);
       };
       panel.querySelector('[data-act="c-kill"]').onclick = () => {
         const n = cheats.killSide(cheatSide);
-        setMsg(`ELIMINATED ${n} MEN`);
+        setMsg(`${t(lang, 'msg_killed')} ${n} ${t(lang, 'msg_men')}`);
       };
     } else if (tab === 'powers') {
       panel.querySelectorAll('[data-pwr]').forEach(b => {
@@ -768,6 +792,13 @@ export function init(M, registry) {
         };
       });
     } else if (tab === 'perf') {
+      panel.querySelectorAll('[data-lang]').forEach(b => {
+        b.onclick = () => {
+          lang = setLang(b.dataset.lang);
+          window.__smmLang = lang;
+          render();
+        };
+      });
       panel.querySelector('[data-act="toggle-hud"]').onclick = () => {
         cheats.cfg.hud = !cheats.cfg.hud;
         cheats.saveCfg();
@@ -781,7 +812,7 @@ export function init(M, registry) {
       panel.querySelectorAll('[data-ts]').forEach(b => {
         b.onclick = () => {
           cheats.setTimeScale(1);
-          setMsg('TIME RESET TO 1x');
+          setMsg(t(lang, 'msg_time_reset'));
         };
       });
     }
@@ -801,7 +832,7 @@ export function init(M, registry) {
       e.preventDefault();
       const next = cheats.cfg.timeScale === 0 ? 1 : 0;
       cheats.setTimeScale(next);
-      setMsg(next === 0 ? 'SIMULATION PAUSED' : 'SIMULATION RESUMED');
+      setMsg(t(lang, next === 0 ? 'msg_paused' : 'msg_resumed'));
     } else if (open && e.code === 'Escape') {
       open = false;
       render();

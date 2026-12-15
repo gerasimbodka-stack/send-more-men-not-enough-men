@@ -11,7 +11,7 @@
   * **SPAWN:** Pick any side/army/unit, choose count (`1 / 5 / 10 / 25 / 50 / 100`) & formation (`LINE / COL / SQ / SCT`), click ground to spawn (`PLACE: ON`), hold & drag to paint squads (`BRUSH: ON`), or spawn at camera (`B`).
   * **CHEATS:** Time Scale (`PAUSE 0x`, `0.25x`, `0.5x`, `1x`, `2x`, `4x`), per-side (`BLUE / RED / BOTH`) **God Mode**, **Infinite Ammo / No Reload**, **One-Hit Kill**, **Unbreakable Morale**, plus **Heal & Rally** / **Kill Target**.
   * **POWERS:** Cursor God Powers (`6m / 12m / 20m / 35m` radius) — **Arty Strike** (blast + knockback + smoke), **Heal Wave**, **Mind Control** (convert side), and **Erase Units**.
-  * **PERF:** Live **Battle HUD** (`FPS | BLUE | RED | DEAD | TIME`) and **Auto FPS Saver** (auto-clears corpses when FPS drops below 26).
+  * **PERF:** Live **Battle HUD** (`FPS | BLUE | RED | DEAD | TIME`), **Auto FPS Saver** (auto-clears corpses when FPS drops below 26), and **Multi-Language UI** (`EN / RU / 中文` with auto-detection).
 
 ---
 
