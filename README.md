@@ -1,16 +1,17 @@
-# NOT ENOUGH MEN! — Spawn Menu & No 1000-Man Limit
+# NOT ENOUGH MEN! — Sandbox Cheat & Spawn Suite (v2.0)
 
-**A native-styled in-battle Spawn Menu (`F10`) + 10,000-man battle size limit unlocker for *SEND MORE MEN*.**
+**A native-styled in-battle Cheat, God Powers, Performance & Spawn Menu (`F10`) + 10,000-man battle size limit unlocker for *SEND MORE MEN*.**
 
 ![2090 English vs 1550 Sparta with Spawn Menu](assets/hero.jpg)
 
 ## Features
 * **No 1,000-Man Limit:** Lifts the army size cap from `1,000` to **`10,000` men per side** across Custom Battles, sliders, and the Army Editor.
 * **Map cleanup:** opens next to the Spawn Menu. Bodies, wrecks and dropped gear are removed automatically (each delay can be changed or turned off). Also fixes invisible soldiers in huge battles. Atlas fix and cleanup logic by [dr-meynard](https://github.com/dr-meynard).
-* **In-Battle Spawn Menu (`F10` / `Alt+S`):** Native *SEND MORE MEN* UI style (`Silkscreen`, sharp brass-olive panels), completely hidden when closed.
-* **Spawn Directly Under Cursor:** Enable `PLACE: ON` (default) and left-click anywhere on the battlefield to spawn squads right where you point.
-* **All Armies & Units:** Pick any side (auto-switches to that side's army first), filter any unit in the game, choose count (`1 / 5 / 10 / 25 / 50 / 100`), formation (`LINE / COL / SQ / SCT`), or hit `RALLY & HEAL SIDE`.
-* **Fallback Spawn at Camera (`B`):** Spawn right at the center of the camera anytime.
+* **In-Battle 4-Tab Menu (`F10` / `Alt+S`):** Native *SEND MORE MEN* UI style (`Silkscreen`, sharp brass-olive panels), completely hidden when closed:
+  * **SPAWN:** Pick any side/army/unit, choose count (`1 / 5 / 10 / 25 / 50 / 100`) & formation (`LINE / COL / SQ / SCT`), click ground to spawn (`PLACE: ON`), hold & drag to paint squads (`BRUSH: ON`), or spawn at camera (`B`).
+  * **CHEATS:** Time Scale (`PAUSE 0x`, `0.25x`, `0.5x`, `1x`, `2x`, `4x`), per-side (`BLUE / RED / BOTH`) **God Mode**, **Infinite Ammo / No Reload**, **One-Hit Kill**, **Unbreakable Morale**, plus **Heal & Rally** / **Kill Target**.
+  * **POWERS:** Cursor God Powers (`6m / 12m / 20m / 35m` radius) — **Arty Strike** (blast + knockback + smoke), **Heal Wave**, **Mind Control** (convert side), and **Erase Units**.
+  * **PERF:** Live **Battle HUD** (`FPS | BLUE | RED | DEAD | TIME`) and **Auto FPS Saver** (auto-clears corpses when FPS drops below 26).
 
 ---
 
@@ -34,9 +35,10 @@
 ---
 
 ## Controls
-* **`F10`** or **`Alt+S`** — Open / close the Spawn Menu in battle
-* **`LMB` on ground** (when `PLACE: ON`) — Spawn selected squad under cursor
-* **`B`** — Spawn selected squad at camera center
+* **`F10`** or **`Alt+S`** — Open / close the menu in battle
+* **`LMB` on ground** — Spawn squad (`SPAWN` tab) or cast power (`POWERS` tab)
+* **`B`** — Spawn selected squad at camera center (`SPAWN` tab)
+* **`P`** — Quick Pause / Resume simulation (while menu is open)
 
 ## Updating & Uninstalling
 * **Updating:** Close the game and rerun the auto-installer to download and install the latest published release.

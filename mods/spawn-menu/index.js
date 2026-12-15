@@ -1,4 +1,5 @@
-// Standalone Battle Spawn Menu for SEND MORE MEN (F10 / Alt+S)
+// Standalone Battle Cheat & Spawn Menu for SEND MORE MEN (F10 / Alt+S)
+import { createCheatEngine } from './cheats.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -133,7 +134,8 @@ function spawnSquadAt(M, armyKey, uDef, teamIdx, cx, cz, count, form) {
   return spawned;
 }
 
-export function init(M) {
+export function init(M, registry) {
+  const cheats = createCheatEngine(M, registry);
   const style = document.createElement('style');
   style.id = 'smm-spawn-menu-style';
   style.textContent = `
@@ -278,6 +280,31 @@ export function init(M) {
       text-align: center;
       line-height: 1.4;
     }
+    .sp-tabs {
+      display: flex;
+      background: #121510;
+      border-bottom: 1px solid #3c3a2f;
+    }
+    .sp-tab {
+      flex: 1;
+      background: transparent;
+      color: #8f8d7a;
+      border: none;
+      border-right: 1px solid #262920;
+      padding: 6px 2px;
+      font-size: 9px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    .sp-tab:last-child { border-right: none; }
+    .sp-tab:hover { color: #e6deca; background: #191d16; }
+    .sp-tab.on {
+      background: #232216;
+      color: #f3d680;
+      border-bottom: 2px solid #c8a855;
+    }
+    .sp-btn.danger { border-color: #7a3c35; color: #f0a89a; }
+    .sp-btn.danger:hover { background: #331c19; border-color: #c86050; }
   `;
   document.head.appendChild(style);
 
@@ -289,7 +316,14 @@ export function init(M) {
   document.body.appendChild(panel);
 
   let open = false;
+  let tab = 'spawn'; // 'spawn' | 'cheats' | 'powers' | 'perf'
   let placeMode = true;
+  let brushMode = false;
+  let brushDragging = false;
+  let lastBrushPos = null;
+  let powerMode = 'strike'; // 'strike' | 'heal' | 'convert' | 'erase'
+  let powerRadius = 12;
+  let cheatSide = 0; // 0 | 1 | -1 (both)
   let teamIdx = 0;
   let armyKey = '';
   let unitKey = '';
@@ -310,7 +344,8 @@ export function init(M) {
   }
 
   function updateCursorClass() {
-    document.body.classList.toggle('smm-sp-placing', open && placeMode);
+    const active = open && ((tab === 'spawn' && placeMode) || tab === 'powers');
+    document.body.classList.toggle('smm-sp-placing', active);
   }
 
   function getSideArmyKey(tIdx) {
@@ -380,181 +415,376 @@ export function init(M) {
   }
 
   function rallySide() {
-    let n = 0;
-    for (const u of M.Sb || []) {
-      if (u && u.team === teamIdx && u.alive && !u.gone) {
-        u.hp = u.hpMax || u.hp;
-        u.mor = 100;
-        if (u.morS === 'wavering' || u.morS === 'broken') u.morS = 'steady';
-        n++;
-      }
-    }
+    const n = cheats.rallySide(teamIdx);
     setMsg(`RALLIED ${n} MEN`);
   }
 
-  // Click-to-spawn directly on the battlefield ground under cursor
+  // Click-to-spawn or God Power directly on the battlefield ground under cursor
   window.addEventListener('pointerdown', e => {
-    if (!open || !placeMode || e.button !== 0) return;
-    if (e.target && e.target.closest && e.target.closest('#smm-sp, #hudb, #hudtop, #hudtr, #minimap, #nap-hud-root')) return;
+    if (!open || e.button !== 0) return;
+    if (e.target && e.target.closest && e.target.closest('#smm-sp, #smm-cl, #hudb, #hudtop, #hudtr, #minimap, #nap-hud-root')) return;
+    if (!M.bX || (M.bX.phase !== 'fight' && M.bX.phase !== 'deploy')) return;
+
+    if (tab === 'powers') {
+      const hit = screenToGround(M, e.clientX, e.clientY);
+      if (!hit) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const n = cheats.applyPower(powerMode, hit.x, hit.z, powerRadius, teamIdx);
+      setMsg(`${powerMode.toUpperCase()}: ${n} AFFECTED`);
+      return;
+    }
+
+    if (tab === 'spawn' && placeMode) {
+      const hit = screenToGround(M, e.clientX, e.clientY);
+      if (!hit) return;
+      e.stopPropagation();
+      e.preventDefault();
+      spawnAtWorld(hit.x, hit.z);
+      if (brushMode) {
+        brushDragging = true;
+        lastBrushPos = { x: hit.x, z: hit.z };
+      }
+    }
+  }, true);
+
+  window.addEventListener('pointermove', e => {
+    if (!open || !brushDragging || !brushMode || tab !== 'spawn' || !placeMode) return;
     if (!M.bX || (M.bX.phase !== 'fight' && M.bX.phase !== 'deploy')) return;
     const hit = screenToGround(M, e.clientX, e.clientY);
-    if (!hit) return;
-    e.stopPropagation();
-    e.preventDefault();
-    spawnAtWorld(hit.x, hit.z);
+    if (!hit || !lastBrushPos) return;
+    const dist = Math.hypot(hit.x - lastBrushPos.x, hit.z - lastBrushPos.z);
+    if (dist >= 4.5) {
+      lastBrushPos = { x: hit.x, z: hit.z };
+      spawnAtWorld(hit.x, hit.z);
+    }
   }, true);
+
+  window.addEventListener('pointerup', () => {
+    brushDragging = false;
+    lastBrushPos = null;
+  }, true);
+
+  function isCheatOn(key) {
+    if (cheatSide === -1) return cheats.cfg[key][0] && cheats.cfg[key][1];
+    return !!cheats.cfg[key][cheatSide];
+  }
+
+  function renderSideBtns(selectedTeam) {
+    const ub = M.ub || [];
+    return (ub.length ? ub : [{ team: 0 }, { team: 1 }])
+      .map((A, i) => {
+        if (!A) return '';
+        const t = A.team != null ? A.team : i;
+        const label = (A.D && (A.D.short || A.D.name)) || `SIDE ${t + 1}`;
+        const col = (A.D && A.D.hud) || (t === 0 ? '#6a8ad8' : '#d8604a');
+        return `<button class="sp-btn ${selectedTeam === t ? 'on' : ''}" data-team="${t}" style="border-left:3px solid ${col};">${label}</button>`;
+      })
+      .join('');
+  }
 
   function render() {
     updateCursorClass();
     panel.style.display = open ? 'flex' : 'none';
     if (!open) return;
 
-    ensureArmy();
-    const armies = getArmiesList();
-    const units = getFilteredUnits();
-    if (!units.some(u => u.key === unitKey)) {
-      unitKey = units[0] ? units[0].key : '';
-    }
-
-    const ub = M.ub || [];
-    const sideBtns = (ub.length ? ub : [{ team: 0 }, { team: 1 }])
-      .map((A, i) => {
-        if (!A) return '';
-        const t = A.team != null ? A.team : i;
-        const label = (A.D && (A.D.short || A.D.name)) || `SIDE ${t + 1}`;
-        const col = (A.D && A.D.hud) || (t === 0 ? '#6a8ad8' : '#d8604a');
-        return `<button class="sp-btn ${teamIdx === t ? 'on' : ''}" data-team="${t}" style="border-left:3px solid ${col};">${label}</button>`;
-      })
-      .join('');
-
-    const countBtns = [1, 5, 10, 25, 50, 100]
-      .map(n => `<button class="sp-btn ${count === n ? 'on' : ''}" data-cnt="${n}">${n}</button>`)
-      .join('');
-
-    const formBtns = [
-      ['line', 'LINE'],
-      ['column', 'COL'],
-      ['square', 'SQ'],
-      ['scatter', 'SCT'],
+    const tabsHtml = [
+      ['spawn', 'SPAWN'],
+      ['cheats', 'CHEATS'],
+      ['powers', 'POWERS'],
+      ['perf', 'PERF'],
     ]
-      .map(([k, lbl]) => `<button class="sp-btn ${form === k ? 'on' : ''}" data-form="${k}">${lbl}</button>`)
+      .map(([k, lbl]) => `<button class="sp-tab ${tab === k ? 'on' : ''}" data-tab="${k}">${lbl}</button>`)
       .join('');
 
-    const sideKey = getSideArmyKey(teamIdx);
-    const armyOpts = armies
-      .map(k => {
-        const prefix = k === sideKey ? '* ' : '';
-        return `<option value="${k}" ${k === armyKey ? 'selected' : ''}>${prefix}${M.wt[k].name || k}</option>`;
-      })
-      .join('');
+    let bodyHtml = '';
 
-    const listHtml = units.length
-      ? units
-          .map(
-            u => `
-          <div class="sp-it ${u.key === unitKey ? 'sel' : ''}" data-unit="${u.key}">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${u.name || u.key}</span>
-            <span class="sp-tag">${unitTag(u)}</span>
-          </div>`,
-          )
-          .join('')
-      : `<div class="sp-it" style="justify-content:center;color:#787664;">NO UNITS</div>`;
+    if (tab === 'spawn') {
+      ensureArmy();
+      const armies = getArmiesList();
+      const units = getFilteredUnits();
+      if (!units.some(u => u.key === unitKey)) {
+        unitKey = units[0] ? units[0].key : '';
+      }
 
-    panel.innerHTML = `
-      <div class="sp-hd">
-        <span>SPAWN MENU</span>
-        <button class="sp-btn close" data-act="close">X</button>
-      </div>
-      <div class="sp-bd">
+      const sideBtns = renderSideBtns(teamIdx);
+      const countBtns = [1, 5, 10, 25, 50, 100]
+        .map(n => `<button class="sp-btn ${count === n ? 'on' : ''}" data-cnt="${n}">${n}</button>`)
+        .join('');
+      const formBtns = [
+        ['line', 'LINE'],
+        ['column', 'COL'],
+        ['square', 'SQ'],
+        ['scatter', 'SCT'],
+      ]
+        .map(([k, lbl]) => `<button class="sp-btn ${form === k ? 'on' : ''}" data-form="${k}">${lbl}</button>`)
+        .join('');
+      const sideKey = getSideArmyKey(teamIdx);
+      const armyOpts = armies
+        .map(k => {
+          const prefix = k === sideKey ? '* ' : '';
+          return `<option value="${k}" ${k === armyKey ? 'selected' : ''}>${prefix}${M.wt[k].name || k}</option>`;
+        })
+        .join('');
+      const listHtml = units.length
+        ? units
+            .map(
+              u => `
+            <div class="sp-it ${u.key === unitKey ? 'sel' : ''}" data-unit="${u.key}">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${u.name || u.key}</span>
+              <span class="sp-tag">${unitTag(u)}</span>
+            </div>`,
+            )
+            .join('')
+        : `<div class="sp-it" style="justify-content:center;color:#787664;">NO UNITS</div>`;
+
+      bodyHtml = `
         <div class="sp-lbl">SIDE</div>
         <div class="sp-row">${sideBtns}</div>
-
         <div class="sp-lbl">ARMY</div>
         <select class="sp-sel" id="sp-army">${armyOpts}</select>
-
         <input class="sp-in" id="sp-q" type="text" placeholder="FILTER UNITS..." value="${search.replace(/"/g, '&quot;')}" />
         <div class="sp-list">${listHtml}</div>
-
         <div class="sp-lbl">COUNT</div>
         <div class="sp-row">${countBtns}</div>
-
         <div class="sp-lbl">FORMATION</div>
         <div class="sp-row">${formBtns}</div>
-
         <div class="sp-div"></div>
         <div class="sp-row">
           <button class="sp-btn ${placeMode ? 'place-on' : ''}" data-act="place">${placeMode ? 'PLACE: ON' : 'PLACE: OFF'}</button>
+          <button class="sp-btn ${brushMode ? 'on' : ''}" data-act="brush">${brushMode ? 'BRUSH: ON' : 'BRUSH: OFF'}</button>
           <button class="sp-btn" data-act="cam">AT CAM [B]</button>
         </div>
         <button class="sp-btn" data-act="rally">RALLY &amp; HEAL SIDE</button>
-
         <div class="sp-msg">${msg}</div>
         <div class="sp-hint">LMB GROUND: SPAWN &nbsp;|&nbsp; F10: CLOSE</div>
+      `;
+    } else if (tab === 'cheats') {
+      const tsBtns = [
+        [0, 'PAUSE'],
+        [0.25, '0.25x'],
+        [0.5, '0.5x'],
+        [1, '1x'],
+        [2, '2x'],
+        [4, '4x'],
+      ]
+        .map(([v, lbl]) => `<button class="sp-btn ${cheats.cfg.timeScale === v ? 'on' : ''}" data-ts="${v}">${lbl}</button>`)
+        .join('');
+
+      const targetBtns = [
+        [0, 'BLUE'],
+        [1, 'RED'],
+        [-1, 'BOTH'],
+      ]
+        .map(([v, lbl]) => `<button class="sp-btn ${cheatSide === v ? 'on' : ''}" data-cside="${v}">${lbl}</button>`)
+        .join('');
+
+      const cheatRows = [
+        ['god', 'GOD MODE (INVULNERABLE)'],
+        ['ammo', 'INF AMMO / NO RELOAD'],
+        ['oneHit', 'ONE-HIT KILL'],
+        ['morale', 'UNBREAKABLE MORALE'],
+      ]
+        .map(
+          ([k, lbl]) =>
+            `<button class="sp-btn ${isCheatOn(k) ? 'place-on' : ''}" data-cheat="${k}">${lbl}: ${isCheatOn(k) ? 'ON' : 'OFF'}</button>`,
+        )
+        .join('');
+
+      bodyHtml = `
+        <div class="sp-lbl">TIME SCALE [P = PAUSE]</div>
+        <div class="sp-row">${tsBtns}</div>
+        <div class="sp-div"></div>
+        <div class="sp-lbl">TARGET SIDE</div>
+        <div class="sp-row">${targetBtns}</div>
+        ${cheatRows}
+        <div class="sp-div"></div>
+        <div class="sp-row">
+          <button class="sp-btn" data-act="c-rally">HEAL &amp; RALLY</button>
+          <button class="sp-btn danger" data-act="c-kill">KILL TARGET</button>
+        </div>
+        <div class="sp-msg">${msg}</div>
+        <div class="sp-hint">CHEATS APPLY LIVE IN BATTLE</div>
+      `;
+    } else if (tab === 'powers') {
+      const pwrBtns = [
+        ['strike', 'ARTY STRIKE'],
+        ['heal', 'HEAL WAVE'],
+        ['convert', 'MIND CONTROL'],
+        ['erase', 'ERASE UNITS'],
+      ]
+        .map(([k, lbl]) => `<button class="sp-btn ${powerMode === k ? 'on' : ''}" data-pwr="${k}">${lbl}</button>`)
+        .join('');
+
+      const radBtns = [6, 12, 20, 35]
+        .map(r => `<button class="sp-btn ${powerRadius === r ? 'on' : ''}" data-rad="${r}">${r}m</button>`)
+        .join('');
+
+      bodyHtml = `
+        <div class="sp-lbl">CURSOR POWER (LMB ON GROUND)</div>
+        <div class="sp-row">${pwrBtns.slice(0, pwrBtns.indexOf('</button>', pwrBtns.indexOf('heal')) + 9)}</div>
+        <div class="sp-row">${pwrBtns.slice(pwrBtns.indexOf('</button>', pwrBtns.indexOf('heal')) + 9)}</div>
+        <div class="sp-lbl">RADIUS</div>
+        <div class="sp-row">${radBtns}</div>
+        <div class="sp-lbl">CONVERT TARGET SIDE</div>
+        <div class="sp-row">${renderSideBtns(teamIdx)}</div>
+        <div class="sp-div"></div>
+        <div class="sp-msg">${msg}</div>
+        <div class="sp-hint">CLICK GROUND TO CAST ${powerMode.toUpperCase()} (${powerRadius}m)</div>
+      `;
+    } else if (tab === 'perf') {
+      bodyHtml = `
+        <div class="sp-lbl">HUD &amp; PERFORMANCE</div>
+        <button class="sp-btn ${cheats.cfg.hud ? 'place-on' : ''}" data-act="toggle-hud">BATTLE HUD (FPS/COUNTS): ${cheats.cfg.hud ? 'ON' : 'OFF'}</button>
+        <button class="sp-btn ${cheats.cfg.fpsSaver ? 'place-on' : ''}" data-act="toggle-saver">AUTO FPS SAVER (&lt;26 FPS): ${cheats.cfg.fpsSaver ? 'ON' : 'OFF'}</button>
+        <div class="sp-div"></div>
+        <button class="sp-btn" data-ts="1">RESET TIME SCALE (1x)</button>
+        <div class="sp-msg">${msg}</div>
+        <div class="sp-hint">MAP CLEANUP PANEL IS ON THE LEFT</div>
+      `;
+    }
+
+    panel.innerHTML = `
+      <div class="sp-hd">
+        <span>NOT ENOUGH MEN+</span>
+        <button class="sp-btn close" data-act="close">X</button>
       </div>
+      <div class="sp-tabs">${tabsHtml}</div>
+      <div class="sp-bd">${bodyHtml}</div>
     `;
 
     panel.querySelector('[data-act="close"]').onclick = () => {
       open = false;
       render();
     };
-    panel.querySelector('[data-act="place"]').onclick = () => {
-      placeMode = !placeMode;
-      setMsg(placeMode ? 'CLICK GROUND TO SPAWN' : 'CURSOR PLACEMENT OFF');
-    };
-    panel.querySelector('[data-act="cam"]').onclick = () => spawnAtCamera();
-    panel.querySelector('[data-act="rally"]').onclick = () => rallySide();
-
-    panel.querySelector('#sp-army').onchange = e => {
-      armyKey = e.target.value;
-      search = '';
-      render();
-    };
-
-    const inp = panel.querySelector('#sp-q');
-    inp.oninput = e => {
-      search = e.target.value;
-      const pos = inp.selectionStart;
-      render();
-      const next = panel.querySelector('#sp-q');
-      if (next) {
-        next.focus();
-        try { next.setSelectionRange(pos, pos); } catch (_) {}
-      }
-    };
-
-    panel.querySelectorAll('[data-team]').forEach(b => {
+    panel.querySelectorAll('[data-tab]').forEach(b => {
       b.onclick = () => {
-        teamIdx = Number(b.dataset.team) || 0;
-        // Automatically switch army to the selected side's army
-        const sKey = getSideArmyKey(teamIdx);
-        if (sKey && M.wt && M.wt[sKey]) {
-          armyKey = sKey;
-          search = '';
+        tab = b.dataset.tab;
+        render();
+      };
+    });
+
+    if (tab === 'spawn') {
+      panel.querySelector('[data-act="place"]').onclick = () => {
+        placeMode = !placeMode;
+        setMsg(placeMode ? 'CLICK GROUND TO SPAWN' : 'CURSOR PLACEMENT OFF');
+      };
+      panel.querySelector('[data-act="brush"]').onclick = () => {
+        brushMode = !brushMode;
+        setMsg(brushMode ? 'HOLD LMB & DRAG TO PAINT' : 'BRUSH OFF');
+      };
+      panel.querySelector('[data-act="cam"]').onclick = () => spawnAtCamera();
+      panel.querySelector('[data-act="rally"]').onclick = () => rallySide();
+      panel.querySelector('#sp-army').onchange = e => {
+        armyKey = e.target.value;
+        search = '';
+        render();
+      };
+      const inp = panel.querySelector('#sp-q');
+      inp.oninput = e => {
+        search = e.target.value;
+        const pos = inp.selectionStart;
+        render();
+        const next = panel.querySelector('#sp-q');
+        if (next) {
+          next.focus();
+          try { next.setSelectionRange(pos, pos); } catch (_) {}
         }
+      };
+      panel.querySelectorAll('[data-team]').forEach(b => {
+        b.onclick = () => {
+          teamIdx = Number(b.dataset.team) || 0;
+          const sKey = getSideArmyKey(teamIdx);
+          if (sKey && M.wt && M.wt[sKey]) {
+            armyKey = sKey;
+            search = '';
+          }
+          render();
+        };
+      });
+      panel.querySelectorAll('[data-cnt]').forEach(b => {
+        b.onclick = () => {
+          count = Number(b.dataset.cnt) || 1;
+          render();
+        };
+      });
+      panel.querySelectorAll('[data-form]').forEach(b => {
+        b.onclick = () => {
+          form = b.dataset.form;
+          render();
+        };
+      });
+      panel.querySelectorAll('[data-unit]').forEach(el => {
+        el.onclick = () => {
+          unitKey = el.dataset.unit;
+          render();
+        };
+      });
+    } else if (tab === 'cheats') {
+      panel.querySelectorAll('[data-ts]').forEach(b => {
+        b.onclick = () => {
+          const v = Number(b.dataset.ts);
+          cheats.setTimeScale(v);
+          setMsg(v === 0 ? 'SIMULATION PAUSED' : `TIME: ${v}x`);
+        };
+      });
+      panel.querySelectorAll('[data-cside]').forEach(b => {
+        b.onclick = () => {
+          cheatSide = Number(b.dataset.cside);
+          render();
+        };
+      });
+      panel.querySelectorAll('[data-cheat]').forEach(b => {
+        b.onclick = () => {
+          cheats.toggleSideCheat(b.dataset.cheat, cheatSide);
+          render();
+        };
+      });
+      panel.querySelector('[data-act="c-rally"]').onclick = () => {
+        const n = cheats.rallySide(cheatSide);
+        setMsg(`RALLIED ${n} MEN`);
+      };
+      panel.querySelector('[data-act="c-kill"]').onclick = () => {
+        const n = cheats.killSide(cheatSide);
+        setMsg(`ELIMINATED ${n} MEN`);
+      };
+    } else if (tab === 'powers') {
+      panel.querySelectorAll('[data-pwr]').forEach(b => {
+        b.onclick = () => {
+          powerMode = b.dataset.pwr;
+          render();
+        };
+      });
+      panel.querySelectorAll('[data-rad]').forEach(b => {
+        b.onclick = () => {
+          powerRadius = Number(b.dataset.rad) || 12;
+          render();
+        };
+      });
+      panel.querySelectorAll('[data-team]').forEach(b => {
+        b.onclick = () => {
+          teamIdx = Number(b.dataset.team) || 0;
+          render();
+        };
+      });
+    } else if (tab === 'perf') {
+      panel.querySelector('[data-act="toggle-hud"]').onclick = () => {
+        cheats.cfg.hud = !cheats.cfg.hud;
+        cheats.saveCfg();
         render();
       };
-    });
-
-    panel.querySelectorAll('[data-cnt]').forEach(b => {
-      b.onclick = () => {
-        count = Number(b.dataset.cnt) || 1;
+      panel.querySelector('[data-act="toggle-saver"]').onclick = () => {
+        cheats.cfg.fpsSaver = !cheats.cfg.fpsSaver;
+        cheats.saveCfg();
         render();
       };
-    });
-
-    panel.querySelectorAll('[data-form]').forEach(b => {
-      b.onclick = () => {
-        form = b.dataset.form;
-        render();
-      };
-    });
-
-    panel.querySelectorAll('[data-unit]').forEach(el => {
-      el.onclick = () => {
-        unitKey = el.dataset.unit;
-        render();
-      };
-    });
+      panel.querySelectorAll('[data-ts]').forEach(b => {
+        b.onclick = () => {
+          cheats.setTimeScale(1);
+          setMsg('TIME RESET TO 1x');
+        };
+      });
+    }
   }
 
   window.addEventListener('keydown', e => {
@@ -564,9 +794,14 @@ export function init(M) {
       e.preventDefault();
       open = !open;
       render();
-    } else if (open && e.code === 'KeyB') {
+    } else if (open && tab === 'spawn' && e.code === 'KeyB') {
       e.preventDefault();
       spawnAtCamera();
+    } else if (open && e.code === 'KeyP') {
+      e.preventDefault();
+      const next = cheats.cfg.timeScale === 0 ? 1 : 0;
+      cheats.setTimeScale(next);
+      setMsg(next === 0 ? 'SIMULATION PAUSED' : 'SIMULATION RESUMED');
     } else if (open && e.code === 'Escape') {
       open = false;
       render();
