@@ -34,6 +34,10 @@
 
 ---
 
+## Achievements
+
+Steam achievements are turned off while this mod is installed. Ones you already have stay. Uninstall the mod to earn them again.
+
 ## Keep the mod after game updates
 
 A game update removes script mods. If you installed from the ZIP (keep the folder), you can have the mod put back automatically: in Steam open *SEND MORE MEN > Properties > Launch options* and enter, with your own folder path:

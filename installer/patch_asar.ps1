@@ -291,6 +291,18 @@ function Patch-IndexHtml {
   if (-not $Text.Contains($loaderAnchor)) { throw "Could not locate mod loader import anchor in app/index.html" }
   $Text = $Text.Replace($loaderAnchor, $help + $loaderAnchor)
 
+  # No Steam achievements while this mod is installed: spawning and cheats would make them free.
+  # One gate grants them; the three progress counters are stopped too, so nothing piles up for later.
+  $id = '[A-Za-z0-9_$]+'
+  $mAch = [regex]::Match($Text, "($id)=\(\)=>!$id\.on&&!$id\(\)(?=;function $id\(e\)\{return!\(!$id\[e\]\|\|)")
+  if (-not $mAch.Success) { throw "Could not locate the achievement gate in app/index.html" }
+  $Text = $Text.Remove($mAch.Index, $mAch.Length).Insert($mAch.Index, $mAch.Groups[1].Value + '=()=>!1')
+  foreach ($counter in 'n', 'sets', 'best') {
+    $mCount = [regex]::Match($Text, "function $id\(e,t\)\{(?=(const $id=)?$id\.st\.$counter\[e\])")
+    if (-not $mCount.Success) { throw "Could not locate the achievement counter '$counter' in app/index.html" }
+    $Text = $Text.Insert($mCount.Index + $mCount.Length, 'return;')
+  }
+
   return $Text
 }
 
