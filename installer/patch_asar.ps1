@@ -246,18 +246,18 @@ function Patch-IndexHtml {
 
   # Cleanup helpers for mods/cleanup: ground (blood) reset, obstacle removal,
   #     dropped-part kill, plus a base-ground snapshot for single-buffer maps.
-  $mGround = [regex]::Match($Text, 'function ([A-Za-z0-9_$]+)\(\)\{cT\.length=0,([A-Za-z0-9_$]+)!==([A-Za-z0-9_$]+)&&\2\.set\(\3\),xd\.fill\(0\),Pd=0,([A-Za-z0-9_$]+)\.needsUpdate=!0\}')
+  $mGround = [regex]::Match($Text, 'function ([A-Za-z0-9_$]+)\(\)\{[A-Za-z0-9_$]+\.length=0,([A-Za-z0-9_$]+)!==([A-Za-z0-9_$]+)&&\2\.set\(\3\),[A-Za-z0-9_$]+\.fill\(0\),[A-Za-z0-9_$]+=0,([A-Za-z0-9_$]+)\.needsUpdate=!0\}')
   if (-not $mGround.Success) { throw "Could not locate ground-reset function in app/index.html" }
   $sQd = $mGround.Groups[1].Value
   $sUd = $mGround.Groups[2].Value
   $sBd = $mGround.Groups[3].Value
   $sGt = $mGround.Groups[4].Value
 
-  $mDirty = [regex]::Match($Text, 'const yd=64;let ([A-Za-z0-9_$]+)=Cd/yd,([A-Za-z0-9_$]+)=new Uint8Array\(\1\*\1\),([A-Za-z0-9_$]+)=0;')
+  $mDirty = [regex]::Match($Text, 'const (?<t>[A-Za-z0-9_$]+)=64;let (?<w>[A-Za-z0-9_$]+)=[A-Za-z0-9_$]+/\k<t>,(?<x>[A-Za-z0-9_$]+)=new Uint8Array\(\k<w>\*\k<w>\),(?<p>[A-Za-z0-9_$]+)=0;')
   if (-not $mDirty.Success) { throw "Could not locate ground dirty-tile state in app/index.html" }
-  $sWd = $mDirty.Groups[1].Value
-  $sXd = $mDirty.Groups[2].Value
-  $sPd = $mDirty.Groups[3].Value
+  $sWd = $mDirty.Groups['w'].Value
+  $sXd = $mDirty.Groups['x'].Value
+  $sPd = $mDirty.Groups['p'].Value
 
   $mGs = [regex]::Match($Text, 'const ([A-Za-z0-9_$]+)=\{on:!1,ovA:1,CT:320,E:new Map')
   if (-not $mGs.Success) { throw "Could not locate big-map ground overlay in app/index.html" }
@@ -272,9 +272,9 @@ function Patch-IndexHtml {
   $sHx = $mParts.Groups[1].Value
   $sRx = $mParts.Groups[4].Value
 
-  $mMapBase = [regex]::Match($Text, 'yield\*zd\(\),([A-Za-z0-9_$]+)\.magFilter=e\.LinearFilter')
+  $mMapBase = [regex]::Match($Text, 'yield\*(?<g>[A-Za-z0-9_$]+)\(\),(?<m>[A-Za-z0-9_$]+)\.magFilter=e\.LinearFilter')
   if (-not $mMapBase.Success) { throw "Could not locate map base generator call in app/index.html" }
-  $Text = $Text.Replace($mMapBase.Value, "yield*zd(),window.__smmCleanBase=(" + $sBd + "===" + $sUd + "?" + $sUd + ".slice():null)," + $mMapBase.Groups[1].Value + ".magFilter=e.LinearFilter")
+  $Text = $Text.Replace($mMapBase.Value, "yield*" + $mMapBase.Groups['g'].Value + "(),window.__smmCleanBase=(" + $sBd + "===" + $sUd + "?" + $sUd + ".slice():null)," + $mMapBase.Groups['m'].Value + ".magFilter=e.LinearFilter")
 
   $help = "window.__smmClean={" +
     "resetGround(){try{" +

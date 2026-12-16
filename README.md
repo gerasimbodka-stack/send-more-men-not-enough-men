@@ -34,6 +34,16 @@
 
 ---
 
+## Keep the mod after game updates
+
+A game update removes script mods. If you installed from the ZIP (keep the folder), you can have the mod put back automatically: in Steam open *SEND MORE MEN > Properties > Launch options* and enter, with your own folder path:
+
+```
+"C:\path\to\this-folder\SMM-Launch.bat" %command%
+```
+
+If a game update changes too much for the installer, the game starts without the mod and you need a newer mod version.
+
 ## Controls
 * **`F10`** or **`Alt+S`** — Open / close the menu in battle
 * **`LMB` on ground** — Spawn squad (`SPAWN` tab) or cast power (`POWERS` tab)
