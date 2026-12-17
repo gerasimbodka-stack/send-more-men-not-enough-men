@@ -48,6 +48,13 @@ A game update removes script mods. If you installed from the ZIP (keep the folde
 
 If a game update changes too much for the installer, the game starts without the mod and you need a newer mod version.
 
+## Nothing happens on F10 / Alt+S?
+When the mod is installed, a small **NOT ENOUGH MEN is installed** note shows in the bottom left corner as the game starts.
+
+* **No note:** the mod is not in the game. Every Steam game update removes it. Close the game, run **`SMM-NotEnoughMen-AutoInstall.bat`** again and check that it ends with `Patched app.asar successfully`. Downloading or cloning the files is not enough: the installer has to run.
+* **Note shows, but no menu:** start a battle and press `F10` (on some laptops `Fn+F10`) or `Alt+S`.
+* **Still nothing:** open an [issue](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/issues) with the installer's output.
+
 ## Controls
 * **`F10`** or **`Alt+S`** — Open / close the menu in battle
 * **`LMB` on ground** — Spawn squad (`SPAWN` tab) or cast power (`POWERS` tab)

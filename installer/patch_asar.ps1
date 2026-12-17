@@ -70,7 +70,10 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $modsSrc = Join-Path $repoRoot "mods"
 
 if ($Uninstall) {
-  if (Test-Path $bakPath) {
+  # After a game update the game is already vanilla and the backup is from the older version: keep the game's file.
+  if (-not [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($asarPath)).Contains('window.__smmMod={')) {
+    Write-Host "[OK] app.asar is already vanilla, left as it is." -ForegroundColor Green
+  } elseif (Test-Path $bakPath) {
     Copy-Item $bakPath $asarPath -Force
     Write-Host "[OK] Restored original vanilla app.asar from app.asar.bak." -ForegroundColor Green
   } else {
