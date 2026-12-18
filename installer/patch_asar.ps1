@@ -178,7 +178,7 @@ function Patch-IndexHtml {
   $mSb  = Find-NearSym $Text 'get units(){return ' 0 25 'get units\(\)\{return ([A-Za-z0-9_$]+)\}' 'units array (Sb)'
   $mUb  = Find-NearSym $Text 'get army(){return ' 0 25 'get army\(\)\{return ([A-Za-z0-9_$]+)\}' 'sides array (ub)'
   $mBx  = Find-NearSym $Text 'get battle(){return ' 0 25 'get battle\(\)\{return ([A-Za-z0-9_$]+)\}' 'battle state (bX)'
-  $mShe = Find-NearSym $Text '={side:-1,sides:[]' 25 10 'const ([A-Za-z0-9_$]+)=\{side:-1,sides:\[\]' 'command state (She)'
+  $mShe = Find-NearSym $Text '={side:-1,' 25 60 'const ([A-Za-z0-9_$]+)=\{side:-1,(?:lessonPosture:!1,)?sides:\[\]' 'command state (She)'
   $mMd  = Find-NearSym $Text 'e.y=Math.max(e.y,' 0 30 'e\.y=Math\.max\(e\.y,([A-Za-z0-9_$]+)\(e\.x,e\.z\)\)' 'terrain height (md)'
   $mEd  = Find-NearSym $Text '=112,' 20 20 '([A-Za-z0-9_$]+)=112,([A-Za-z0-9_$]+)=70;' 'map bounds (Ed/cd)'
 
@@ -240,12 +240,22 @@ function Patch-IndexHtml {
   # Double atlas width (2048 -> 4096, 21 -> 42 cells per row) so the cell cap rises
   # from 3570 to 7140 on 16K-texture GPUs (and 1785 -> 3570 on 8K GPUs).
   $mAtlasConst = [regex]::Match($Text, 'const ([A-Za-z0-9_$]+)=2048,([A-Za-z0-9_$]+)=21,([A-Za-z0-9_$]+)=96;')
+  $mAtlasDyn = [regex]::Match($Text, '([A-Za-z0-9_$]+)=([A-Za-z0-9_$]+)\?49:21,([A-Za-z0-9_$]+)=\2\?\1\*([A-Za-z0-9_$]+):2048,')
+  if ($mAtlasDyn.Success) {
+    # Game 1.11.11+: atlas size is picked at start-up (49 cols on 8K GPUs, otherwise 21 cols x 2048 px) and the cell cap is derived from 21 cols
+    $e2 = $mAtlasDyn.Groups[2].Value
+    $Text = $Text.Replace($mAtlasDyn.Value, $mAtlasDyn.Groups[1].Value + "=" + $e2 + "?49:42," + $mAtlasDyn.Groups[3].Value + "=" + $e2 + "?" + $mAtlasDyn.Groups[1].Value + "*" + $mAtlasDyn.Groups[4].Value + ":4096,")
+    $mCapFn = [regex]::Match($Text, '50\*Math\.floor\(\.85\*\(21\*([A-Za-z0-9_$]+)-1\)/50\)')
+    if (-not $mCapFn.Success) { throw "Could not locate unit atlas cell cap in app/index.html" }
+    $Text = $Text.Replace($mCapFn.Value, $mCapFn.Value.Replace('(21*', '(42*'))
+  } else {
   if (-not $mAtlasConst.Success) {
     throw "Could not locate unit atlas constants in app/index.html"
   }
   $atlasConstOld = $mAtlasConst.Value
   $atlasConstNew = "const " + $mAtlasConst.Groups[1].Value + "=4096," + $mAtlasConst.Groups[2].Value + "=42," + $mAtlasConst.Groups[3].Value + "=96;"
   $Text = $Text.Replace($atlasConstOld, $atlasConstNew)
+  }
 
   # Cleanup helpers for mods/cleanup: ground (blood) reset, obstacle removal,
   #     dropped-part kill, plus a base-ground snapshot for single-buffer maps.
