@@ -223,25 +223,34 @@ function Patch-IndexHtml {
   #    With the raised 10,000/side cap, units past ~3570 never get a cell and are simply skipped
   #    by the renderer (they still fight, but their sprites disappear). Moving allocation after the
   #    frustum test and freeing cells when off-screen keeps the atlas bounded by visible units.
-  $mStack = [regex]::Match($Text, 'e\.gone\)\{e\.cell>=0&&\(([A-Za-z0-9_$]+)\.push\(e\.cell\),e\.cell=-1\)')
-  $mAtlas = [regex]::Match($Text, 'if\(e\.cell<0\)\{if\(!([A-Za-z0-9_$]+)\(e\)\)\{\(e\.v3\|\|e\.fly\)&&([A-Za-z0-9_$]+)\(e,A\);continue\}e\.dirty=!0\}if\(([A-Za-z0-9_$]+)\.center\.set\(e\.x,e\.y\+1,e\.z\),\3\.radius=2\.6\*e\.sc,!([A-Za-z0-9_$]+)\.intersectsSphere\(\3\)\)\{e\.vis=!1,\(e\.v3\|\|e\.fly\)&&\2\(e,A\);continue\}')
+  $mStack = [regex]::Match($Text, '([A-Za-z0-9_$]+)\.gone\)\{\1\.cell>=0&&\(([A-Za-z0-9_$]+)\.push\(\1\.cell\),\1\.cell=-1\)')
+  $mAtlas = [regex]::Match($Text, 'if\(([A-Za-z0-9_$]+)\.cell<0\)\{if\(!([A-Za-z0-9_$]+)\(\1\)\)\{(?:[A-Za-z0-9_$]+=0,)?\(\1\.v3\|\|\1\.fly\)&&([A-Za-z0-9_$]+)\(\1,([A-Za-z0-9_$]+)\);continue\}\1\.dirty=!0\}if\(([A-Za-z0-9_$]+)\.center\.set\(\1\.x,\1\.y\+1,\1\.z\),\5\.radius=2\.6\*\1\.sc,!([A-Za-z0-9_$]+)\.intersectsSphere\(\5\)\)\{\1\.vis=!1,\(\1\.v3\|\|\1\.fly\)&&\3\(\1,\4\);continue\}')
   if (-not $mStack.Success -or -not $mAtlas.Success) {
     throw "Could not locate unit atlas allocation loop in app/index.html"
   }
-  $sStack = $mStack.Groups[1].Value
-  $sQh = $mAtlas.Groups[1].Value
-  $sDke = $mAtlas.Groups[2].Value
-  $sYl = $mAtlas.Groups[3].Value
-  $sFr = $mAtlas.Groups[4].Value
+  $sStack = $mStack.Groups[2].Value
+  $sU   = $mAtlas.Groups[1].Value
+  $sQh  = $mAtlas.Groups[2].Value
+  $sDke = $mAtlas.Groups[3].Value
+  $sDt  = $mAtlas.Groups[4].Value
+  $sYl  = $mAtlas.Groups[5].Value
+  $sFr  = $mAtlas.Groups[6].Value
   $atlasOld = $mAtlas.Value
-  $atlasNew = "if(" + $sYl + ".center.set(e.x,e.y+1,e.z)," + $sYl + ".radius=2.6*e.sc,!" + $sFr + ".intersectsSphere(" + $sYl + ")){e.vis=!1,e.cell>=0&&(" + $sStack + ".push(e.cell),e.cell=-1),(e.v3||e.fly)&&" + $sDke + "(e,A);continue}if(e.cell<0){if(!" + $sQh + "(e)){(e.v3||e.fly)&&" + $sDke + "(e,A);continue}e.dirty=!0}"
+  $atlasNew = "if(" + $sYl + ".center.set($sU.x,$sU.y+1,$sU.z)," + $sYl + ".radius=2.6*$sU.sc,!" + $sFr + ".intersectsSphere(" + $sYl + ")){$sU.vis=!1,$sU.cell>=0&&(" + $sStack + ".push($sU.cell),$sU.cell=-1),($sU.v3||$sU.fly)&&" + $sDke + "($sU,$sDt);continue}if($sU.cell<0){if(!" + $sQh + "($sU)){($sU.v3||$sU.fly)&&" + $sDke + "($sU,$sDt);continue}$sU.dirty=!0}"
   $Text = $Text.Replace($atlasOld, $atlasNew)
 
   # Double atlas width (2048 -> 4096, 21 -> 42 cells per row) so the cell cap rises
   # from 3570 to 7140 on 16K-texture GPUs (and 1785 -> 3570 on 8K GPUs).
   $mAtlasConst = [regex]::Match($Text, 'const ([A-Za-z0-9_$]+)=2048,([A-Za-z0-9_$]+)=21,([A-Za-z0-9_$]+)=96;')
   $mAtlasDyn = [regex]::Match($Text, '([A-Za-z0-9_$]+)=([A-Za-z0-9_$]+)\?49:21,([A-Za-z0-9_$]+)=\2\?\1\*([A-Za-z0-9_$]+):2048,')
-  if ($mAtlasDyn.Success) {
+  $mAtlasDyn3 = [regex]::Match($Text, '([A-Za-z0-9_$]+)=([A-Za-z0-9_$]+)\?49:([A-Za-z0-9_$]+)\?28:21,([A-Za-z0-9_$]+)=\2\|\|\3\?\1\*([A-Za-z0-9_$]+):2048,')
+  if ($mAtlasDyn3.Success) {
+    $e1 = $mAtlasDyn3.Groups[1].Value; $e2 = $mAtlasDyn3.Groups[2].Value; $e3 = $mAtlasDyn3.Groups[3].Value; $e4 = $mAtlasDyn3.Groups[4].Value; $e5 = $mAtlasDyn3.Groups[5].Value
+    $Text = $Text.Replace($mAtlasDyn3.Value, "${e1}=${e2}?49:${e3}?42:42,${e4}=${e2}||${e3}?${e1}*${e5}:4096,")
+    $mCapFn = [regex]::Match($Text, '50\*Math\.floor\(\.85\*\(21\*([A-Za-z0-9_$]+)-1\)/50\)')
+    if (-not $mCapFn.Success) { throw "Could not locate unit atlas cell cap in app/index.html" }
+    $Text = $Text.Replace($mCapFn.Value, $mCapFn.Value.Replace('(21*', '(42*'))
+  } elseif ($mAtlasDyn.Success) {
     # Game 1.11.11+: atlas size is picked at start-up (49 cols on 8K GPUs, otherwise 21 cols x 2048 px) and the cell cap is derived from 21 cols
     $e2 = $mAtlasDyn.Groups[2].Value
     $Text = $Text.Replace($mAtlasDyn.Value, $mAtlasDyn.Groups[1].Value + "=" + $e2 + "?49:42," + $mAtlasDyn.Groups[3].Value + "=" + $e2 + "?" + $mAtlasDyn.Groups[1].Value + "*" + $mAtlasDyn.Groups[4].Value + ":4096,")
