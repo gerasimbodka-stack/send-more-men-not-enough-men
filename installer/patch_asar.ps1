@@ -288,7 +288,7 @@ function Patch-IndexHtml {
   if (-not $mGs.Success) { throw "Could not locate big-map ground overlay in app/index.html" }
   $sGs = $mGs.Groups[1].Value
 
-  $mObst = [regex]::Match($Text, 'function ([A-Za-z0-9_$]+)\(e\)\{const t=([A-Za-z0-9_$]+)\.indexOf\(e\);t>=0&&\2\.splice\(t,1\);for\(const t of ([A-Za-z0-9_$]+)\)if\(t\)\{const A=t\.indexOf\(e\);A>=0&&t\.splice\(A,1\)\}')
+  $mObst = [regex]::Match($Text, 'function ([A-Za-z0-9_$]+)\(e\)\{const t=([A-Za-z0-9_$]+)\.indexOf\(e\);t>=0&&\2\.splice\(t,1\);for\(const t of ([A-Za-z0-9_$]+)\)if\(t\)\{const ([A-Za-z0-9_$]+)=t\.indexOf\(e\);\4>=0&&t\.splice\(\4,1\)\}')
   if (-not $mObst.Success) { throw "Could not locate obstacle-removal function in app/index.html" }
   $sXw = $mObst.Groups[1].Value
 
